@@ -544,19 +544,46 @@
       break;
     }
   }
+  var MSGS_KEY = "oneway-admin-msgs-v1";
+  function cachedMsgs() {
+    try {
+      var o = JSON.parse(localStorage.getItem(MSGS_KEY) || "null");
+      return (o && o.messages && o.messages.length) ? o.messages : null;
+    } catch (e) { return null; }
+  }
+  function saveMsgs(list) {
+    try { localStorage.setItem(MSGS_KEY, JSON.stringify({ t: Date.now(), messages: list })); } catch (e) {}
+  }
+  function sig() {
+    return CONV.map(function (c) { return c.ph + ":" + c.msgs.length + ":" + (c.last ? c.last.t : ""); }).join("|");
+  }
+  function paintMsgs() {
+    if (OPEN_PH) {
+      var found = null;
+      for (var i = 0; i < CONV.length; i++) if (CONV[i].ph === OPEN_PH) found = CONV[i];
+      if (found) { renderThread(found); return; }
+      OPEN_PH = null;
+    }
+    renderConvs();
+  }
+
+  /* the device answers first; the network refreshes in place behind it */
   function loadMsgs() {
-    msgsBox.innerHTML = '<div class="empty">بنجيب الرسايل…</div>';
+    var cached = cachedMsgs();
+    if (cached) { CONV = groupConvs(cached); paintMsgs(); }
+    else { msgsBox.innerHTML = '<div class="empty">بنجيب الرسايل…</div>'; }
+    var before = sig();
     api({ code: code, action: "messages" }).then(function (d) {
       if (!d || d.ok !== true) throw new Error("bad");
-      CONV = groupConvs(d.messages || []);
-      if (OPEN_PH) {
-        var found = null;
-        for (var i = 0; i < CONV.length; i++) if (CONV[i].ph === OPEN_PH) found = CONV[i];
-        if (found) { renderThread(found); return; }
-        OPEN_PH = null;
-      }
-      renderConvs();
+      var list = d.messages || [];
+      CONV = groupConvs(list);
+      saveMsgs(list);
+      var typed = document.getElementById("thIn");
+      var busyTyping = !!(OPEN_PH && typed && typed.value.trim());
+      if (!cached || busyTyping || sig() === before) return;
+      paintMsgs();
     }).catch(function () {
+      if (cached) return;
       msgsBox.innerHTML = '<div class="empty">مش قادر أجيب الرسايل — جرّب تاني<br><button class="thread__back" id="retryMsgs" type="button">إعادة</button></div>';
     });
   }
