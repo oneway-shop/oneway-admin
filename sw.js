@@ -1,5 +1,5 @@
 /* طلبات Oneway — service worker لمسار /app */
-var CACHE = "oneway-admin-site-v1";
+var CACHE = "oneway-admin-site-v2";
 var SHELL = ["./", "orders-admin.html", "manifest.json"];
 
 self.addEventListener("install", function (e) {
